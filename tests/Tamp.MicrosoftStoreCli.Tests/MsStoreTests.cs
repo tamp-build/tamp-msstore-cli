@@ -95,23 +95,62 @@ public sealed class MsStoreTests
     // ─── publish (load-bearing verb) ──────────────────────────────────────
 
     [Fact]
-    public void Publish_With_InputFile_Is_Upgrade_Path()
+    public void Publish_PackageFile_Is_The_Positional()
+    {
+        // msstore publish has no --inputFile (#17): a built package is the positional argument.
+        var plan = MsStore.Publish(FakeTool(), s => s
+            .SetPackageFile("artifacts/DasBook_1.0.6.0_x64.msix").SetAppId("9P53PC5S0PHJ"));
+        Assert.Equal(new[] { "publish", "artifacts/DasBook_1.0.6.0_x64.msix", "--appId", "9P53PC5S0PHJ" }, plan.Arguments);
+    }
+
+    [Fact]
+    public void Publish_Project_With_InputDirectory()
+    {
+        var plan = MsStore.Publish(FakeTool(), s => s.SetPathOrUrl("./app").SetInputDirectory("./app/out"));
+        Assert.Equal(new[] { "publish", "./app", "--inputDirectory", "./app/out" }, plan.Arguments);
+    }
+
+    [Fact]
+    public void Publish_Full_Surface()
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl("./DasBook")
-            .SetInputFile("artifacts/DasBook_1.0.6.0_x64.msix"));
-        Assert.Equal("publish", plan.Arguments[0]);
-        Assert.Equal("./DasBook", plan.Arguments[1]);
-        Assert.Equal("artifacts/DasBook_1.0.6.0_x64.msix",
-            plan.Arguments[IndexOf(plan.Arguments, "--inputFile") + 1]);
+            .SetPackageFile("x.msix").SetAppId("p").SetNoCommit().SetFlightId("f")
+            .SetPackageRolloutPercentage(25).SetVerbose());
+        Assert.Equal(new[]
+        {
+            "publish", "x.msix", "--appId", "p", "--noCommit", "--flightId", "f",
+            "--packageRolloutPercentage", "25", "-v",
+        }, plan.Arguments);
     }
+
+#pragma warning disable CS0618 // the obsolete setters must keep working until they are removed
+    [Fact]
+    public void Publish_Obsolete_InputFile_Publishes_The_Package()
+    {
+        // The shape the README showed up to 0.3.0.
+        var plan = MsStore.Publish(FakeTool(), s => s
+            .SetPathOrUrl("./DasBook").SetInputFile("x.msix").SetAppId("p"));
+        Assert.Equal(new[] { "publish", "x.msix", "--appId", "p" }, plan.Arguments);
+
+        var objectInit = MsStore.Publish(FakeTool(), new MsStorePublishSettings { InputFile = "x.msix", AppId = "p" });
+        Assert.Equal(plan.Arguments, objectInit.Arguments);
+        Assert.Equal("y.msix", new MsStorePublishSettings().SetPackageFile("y.msix").InputFile);
+    }
+
+    [Fact]
+    public void Flight_Submission_Update_Does_Not_Emit_SkipInitialPolling()
+    {
+        var plan = MsStore.Flights.Submission.Update(FakeTool(), s => s
+            .SetProductId("p").SetFlightId("f").SetProduct("{}").SetSkipInitialPolling());
+        Assert.Equal(new[] { "flights", "submission", "update", "p", "f", "{}" }, plan.Arguments);
+    }
+#pragma warning restore CS0618
 
     [Fact]
     public void Publish_With_Rollout_Percentage()
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl(".")
-            .SetInputFile("x.msix")
+            .SetPackageFile("x.msix")
             .SetPackageRolloutPercentage(25));
         Assert.Equal("25", plan.Arguments[IndexOf(plan.Arguments, "--packageRolloutPercentage") + 1]);
     }
@@ -120,7 +159,7 @@ public sealed class MsStoreTests
     public void Publish_NoCommit_Draft_Mode()
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl(".").SetInputFile("x.msix").SetNoCommit());
+            .SetPackageFile("x.msix").SetNoCommit());
         Assert.Contains("--noCommit", plan.Arguments);
     }
 
@@ -128,7 +167,7 @@ public sealed class MsStoreTests
     public void Publish_FlightId_For_Ring_Deploy()
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl(".").SetInputFile("x.msix")
+            .SetPackageFile("x.msix")
             .SetFlightId("flight-uuid"));
         Assert.Equal("flight-uuid", plan.Arguments[IndexOf(plan.Arguments, "--flightId") + 1]);
     }
@@ -137,15 +176,15 @@ public sealed class MsStoreTests
     public void Publish_AppId_Override()
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl(".").SetInputFile("x.msix").SetAppId("9P53PC5S0PHJ"));
+            .SetPackageFile("x.msix").SetAppId("9P53PC5S0PHJ"));
         Assert.Equal("9P53PC5S0PHJ", plan.Arguments[IndexOf(plan.Arguments, "--appId") + 1]);
     }
 
     [Fact]
-    public void Publish_Requires_PathOrUrl()
+    public void Publish_Requires_PackageFile_Or_PathOrUrl()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            MsStore.Publish(FakeTool(), s => s.SetInputFile("x.msix")).Arguments.ToList());
+            MsStore.Publish(FakeTool(), s => s.SetInputDirectory("out")).Arguments.ToList());
     }
 
     [Theory]
@@ -156,7 +195,7 @@ public sealed class MsStoreTests
     {
         Assert.Throws<InvalidOperationException>(() =>
             MsStore.Publish(FakeTool(), s => s
-                .SetPathOrUrl(".").SetInputFile("x.msix")
+                .SetPackageFile("x.msix")
                 .SetPackageRolloutPercentage(pct))
             .Arguments.ToList());
     }
@@ -168,7 +207,7 @@ public sealed class MsStoreTests
     public void Publish_Accepts_In_Range_Rollout(int pct)
     {
         var plan = MsStore.Publish(FakeTool(), s => s
-            .SetPathOrUrl(".").SetInputFile("x.msix").SetPackageRolloutPercentage(pct));
+            .SetPackageFile("x.msix").SetPackageRolloutPercentage(pct));
         Assert.Equal(pct.ToString(), plan.Arguments[IndexOf(plan.Arguments, "--packageRolloutPercentage") + 1]);
     }
 
@@ -266,8 +305,11 @@ public sealed class MsStoreTests
             .SetProductId("p").SetFriendlyName("Insider Ring")
             .AddGroupIds("group-a", "group-b")
             .SetRankHigherThan("flight-x"));
-        Assert.Equal("group-a,group-b", plan.Arguments[IndexOf(plan.Arguments, "--group-ids") + 1]);
-        Assert.Equal("flight-x", plan.Arguments[IndexOf(plan.Arguments, "--rank-higher-than") + 1]);
+        Assert.Equal(new[]
+        {
+            "flights", "create", "p", "Insider Ring",
+            "--group-ids", "group-a", "--group-ids", "group-b", "--rank-higher-than", "flight-x",
+        }, plan.Arguments);
     }
 
     [Fact]

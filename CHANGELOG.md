@@ -7,6 +7,32 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28 - `MsStore.Publish` can publish a built MSIX
+
+Every verb the package emits was run against msstore 0.3.9 and 0.4.5. Two were refused, and one was accepted with the wrong meaning.
+
+### Fixed
+
+- **`MsStore.Publish` with `SetInputFile` never published anything** ([#17](https://github.com/tamp-build/tamp-msstore-cli/issues/17)). It emitted `--inputFile`, which `msstore publish` does not have, so msstore answered `Unrecognized command or argument '--inputFile'` and exited with 1. This was the README's own example. msstore takes a built package as the positional argument, and that is what is emitted now: `msstore publish app.msix --appId ...`.
+- **`MsStore.Flights.Submission.Update` with `SetSkipInitialPolling` was refused** in the same way: the flight verb has no `--skipInitialPolling`. It never polls before it updates, so the setting is now ignored. `MsStore.Submission.Update` and `UpdateMetadata` do have the option and are unchanged.
+- **`MsStore.Flights.Create` with more than one group ID sent them as a single ID**, joined with commas. Each ID now gets its own `--group-ids`. One group ID was always correct.
+
+### Added
+
+- `SetPackageFile` / `PackageFile` on `MsStorePublishSettings`: the built `.msix`, `.msixbundle` or `.msixupload` to publish. It takes the place of `PathOrUrl`.
+- `SetInputDirectory` / `InputDirectory` on `MsStorePublishSettings`: `--inputDirectory`, the directory that holds the packages of the project at `PathOrUrl`.
+
+### Deprecated
+
+- `InputFile` / `SetInputFile` on `MsStorePublishSettings`. They now do what `PackageFile` does, and a `PathOrUrl` set next to them is not used.
+- `SkipInitialPolling` / `SetSkipInitialPolling` on `MsStoreFlightSubmissionUpdateSettings`. They have no effect.
+
+### After upgrading
+
+- Replace `.SetPathOrUrl(...).SetInputFile(msix)` with `.SetPackageFile(msix)`. The old form works, with a compiler warning (CS0618) that fails a build that treats warnings as errors.
+- **A publish target that always failed can now submit to the Store.** Add `SetNoCommit()` if you want a draft to look at first.
+- msstore does not support an app's first submission from a loose package file. Make that one in Partner Center.
+
 ## [0.3.0] - 2026-11-20 - .NET 11 in, .NET 8 and .NET 9 out
 
 ### Changed

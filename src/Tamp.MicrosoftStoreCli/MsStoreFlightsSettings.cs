@@ -90,8 +90,8 @@ public sealed class MsStoreFlightsCreateSettings : MsStoreSettingsBase
 
         args.Add(ProductId!);
         args.Add(FriendlyName!);
-        args.Add("--group-ids");
-        args.Add(string.Join(",", GroupIds));
+        // msstore reads each value as one group ID; it does not split on commas.
+        foreach (var id in GroupIds) { args.Add("--group-ids"); args.Add(id); }
         if (!string.IsNullOrEmpty(RankHigherThan)) { args.Add("--rank-higher-than"); args.Add(RankHigherThan!); }
     }
 }
@@ -140,10 +140,14 @@ public sealed class MsStoreFlightSubmissionDeleteSettings : FlightSubmissionBase
 public sealed class MsStoreFlightSubmissionUpdateSettings : FlightSubmissionBase
 {
     public string? Product { get; set; }
+    /// <summary>No effect. Unlike <c>msstore submission update</c>, the flight verb has no such option and never polls first.</summary>
+    [Obsolete("msstore flights submission update has no --skipInitialPolling option, and does not poll before it updates. This setting has no effect; remove it.")]
     public bool SkipInitialPolling { get; set; }
     public MsStoreFlightSubmissionUpdateSettings SetProductId(string id) { ProductId = id; return this; }
     public MsStoreFlightSubmissionUpdateSettings SetFlightId(string id) { FlightId = id; return this; }
     public MsStoreFlightSubmissionUpdateSettings SetProduct(string json) { Product = json; return this; }
+    /// <summary>No effect. See <see cref="SkipInitialPolling"/>.</summary>
+    [Obsolete("msstore flights submission update has no --skipInitialPolling option, and does not poll before it updates. This setting has no effect; remove it.")]
     public MsStoreFlightSubmissionUpdateSettings SetSkipInitialPolling(bool v = true) { SkipInitialPolling = v; return this; }
     public MsStoreFlightSubmissionUpdateSettings SetVerbose(bool v = true) { Verbose = v; return this; }
     protected override string Verb3 => "update";
@@ -152,7 +156,6 @@ public sealed class MsStoreFlightSubmissionUpdateSettings : FlightSubmissionBase
         RequireBoth();
         if (string.IsNullOrEmpty(Product)) throw new InvalidOperationException("Product JSON is required for `msstore flights submission update`.");
         args.Add(ProductId!); args.Add(FlightId!); args.Add(Product!);
-        if (SkipInitialPolling) args.Add("--skipInitialPolling");
     }
 }
 

@@ -144,8 +144,7 @@ class Build : TampBuild
         .DependsOn(nameof(ConfigureMsStore), nameof(PackMsix))
         .Description("[Publish] Submit MSIX as upgrade to Microsoft Store with gradual rollout")
         .Executes(() => MsStore.Publish(MsStoreCli, s => s
-            .SetPathOrUrl(RootDirectory)
-            .SetInputFile(MsixOut)
+            .SetPackageFile(MsixOut)
             .SetAppId(ProductId)
             .SetPackageRolloutPercentage(RolloutPercent)));
 
@@ -186,7 +185,7 @@ The `.Before(...)` constraint above gates the order at the build-graph level rat
 
 | Tamp method | msstore verb | Notes |
 |---|---|---|
-| `MsStore.Publish(...)` | `msstore publish` | Submit MSIX. `InputFile` is the upgrade-existing-MSIX path. `NoCommit` for draft; `PackageRolloutPercentage` for gradual rollout (validated 0-100); `FlightId` for ring deploys. |
+| `MsStore.Publish(...)` | `msstore publish` | Submit MSIX. `PackageFile` publishes a package you built (`.msix`, `.msixbundle` or `.msixupload`, lower case); it needs an app that already has a submission. `PathOrUrl`, with `InputDirectory` if needed, publishes a project msstore recognizes. `NoCommit` for draft; `PackageRolloutPercentage` for gradual rollout (validated 0-100); `FlightId` for ring deploys. |
 
 ### Submission lifecycle (fine-grain)
 

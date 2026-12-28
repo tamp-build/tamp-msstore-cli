@@ -7,24 +7,50 @@ namespace Tamp.MicrosoftStoreCli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The typical DasBook-style flow is: <c>SetPathOrUrl(projectRoot).SetInputFile(msix)</c>. The
-/// <c>InputFile</c> path is required when the surrounding project shape is not auto-discoverable,
-/// or when the adopter is producing the MSIX out-of-band (e.g. via Tamp.Msix's <c>Pack</c> verb
-/// rather than through msstore-cli's own packaging).
+/// <b>A package you built yourself</b> (e.g. with Tamp.Msix's <c>Pack</c> verb): use
+/// <see cref="SetPackageFile"/> with <see cref="SetAppId"/>. msstore takes the package file as the
+/// positional argument: <c>msstore publish app.msix --appId ...</c>.
+/// </para>
+/// <para>
+/// <b>A project msstore recognizes</b> (WinUI, MAUI, Flutter, Electron, ...): use
+/// <see cref="SetPathOrUrl"/> with the project root, and <see cref="SetInputDirectory"/> if the
+/// packages are not in the default output directory.
+/// </para>
+/// <para>
+/// msstore does not support the first submission of an app from a loose package file. Make the
+/// first submission in Partner Center; updates work from there.
 /// </para>
 /// <para>
 /// <c>NoCommit</c> leaves the submission in Partner Center as a draft for human review before
 /// publishing. <c>PackageRolloutPercentage</c> phases the rollout to a percentage of users (0-100);
-/// can be ramped up incrementally via the <c>Submission.Rollout</c> verbs afterwards.
+/// for a flight it can be ramped up afterwards with the <c>Flights.Submission.Rollout</c> verbs.
 /// </para>
 /// </remarks>
 public sealed class MsStorePublishSettings : MsStoreSettingsBase
 {
-    /// <summary>Project root directory or PWA URL (positional argument).</summary>
+    /// <summary>Project root directory or PWA URL (positional argument). Not used when <see cref="PackageFile"/> is set.</summary>
     public string? PathOrUrl { get; set; }
 
-    /// <summary>Path to the existing <c>.msix</c> or <c>.msixupload</c> (<c>--inputFile</c>). When set, msstore-cli skips the auto-packaging step and submits this artifact directly.</summary>
-    public string? InputFile { get; set; }
+    /// <summary>
+    /// Path to a package that is already built: <c>.msix</c>, <c>.msixbundle</c> or <c>.msixupload</c>.
+    /// Emitted as the positional argument, in place of <see cref="PathOrUrl"/>.
+    /// </summary>
+    /// <remarks>
+    /// msstore recognizes the package by its extension and compares case-sensitively, so
+    /// <c>App.MSIX</c> is not accepted.
+    /// </remarks>
+    public string? PackageFile { get; set; }
+
+    /// <summary>
+    /// Directory that holds the packages of the project at <see cref="PathOrUrl"/>
+    /// (<c>--inputDirectory</c>). It must exist. This is a directory, not a package file; for a
+    /// single file use <see cref="PackageFile"/>.
+    /// </summary>
+    public string? InputDirectory { get; set; }
+
+    /// <summary>The same as <see cref="PackageFile"/>. <c>msstore publish</c> has no <c>--inputFile</c> option.</summary>
+    [Obsolete("msstore publish has no --inputFile option. Use PackageFile, which passes the package as the positional argument.")]
+    public string? InputFile { get => PackageFile; set => PackageFile = value; }
 
     /// <summary>Override the application ID (<c>--appId</c>). Required only when the project was never initialized via <c>msstore init</c>.</summary>
     public string? AppId { get; set; }
@@ -39,7 +65,13 @@ public sealed class MsStorePublishSettings : MsStoreSettingsBase
     public int? PackageRolloutPercentage { get; set; }
 
     public MsStorePublishSettings SetPathOrUrl(string p) { PathOrUrl = p; return this; }
-    public MsStorePublishSettings SetInputFile(string path) { InputFile = path; return this; }
+    /// <summary>Publish a package that is already built. Sets <see cref="PackageFile"/>.</summary>
+    public MsStorePublishSettings SetPackageFile(string path) { PackageFile = path; return this; }
+    /// <summary>Take the packages of the project from this directory. Sets <see cref="InputDirectory"/>.</summary>
+    public MsStorePublishSettings SetInputDirectory(string path) { InputDirectory = path; return this; }
+    /// <summary>The same as <see cref="SetPackageFile"/>.</summary>
+    [Obsolete("msstore publish has no --inputFile option. Use SetPackageFile, which passes the package as the positional argument.")]
+    public MsStorePublishSettings SetInputFile(string path) => SetPackageFile(path);
     public MsStorePublishSettings SetAppId(string id) { AppId = id; return this; }
     public MsStorePublishSettings SetNoCommit(bool v = true) { NoCommit = v; return this; }
     public MsStorePublishSettings SetFlightId(string id) { FlightId = id; return this; }
@@ -52,15 +84,17 @@ public sealed class MsStorePublishSettings : MsStoreSettingsBase
 
     protected override void AppendArguments(List<string> args)
     {
-        if (string.IsNullOrEmpty(PathOrUrl))
+        // msstore takes one positional: a package file, a project root or a PWA URL.
+        var target = string.IsNullOrEmpty(PackageFile) ? PathOrUrl : PackageFile;
+        if (string.IsNullOrEmpty(target))
             throw new InvalidOperationException(
-                "PathOrUrl is required for `msstore publish` — point at the project root, or at a PWA URL.");
+                "`msstore publish` needs PackageFile (a built .msix, .msixbundle or .msixupload) or PathOrUrl (the project root, or a PWA URL).");
         if (PackageRolloutPercentage is < 0 or > 100)
             throw new InvalidOperationException(
                 $"PackageRolloutPercentage must be between 0 and 100; got {PackageRolloutPercentage}.");
 
-        args.Add(PathOrUrl!);
-        if (!string.IsNullOrEmpty(InputFile)) { args.Add("--inputFile"); args.Add(InputFile!); }
+        args.Add(target);
+        if (!string.IsNullOrEmpty(InputDirectory)) { args.Add("--inputDirectory"); args.Add(InputDirectory!); }
         if (!string.IsNullOrEmpty(AppId)) { args.Add("--appId"); args.Add(AppId!); }
         if (NoCommit) args.Add("--noCommit");
         if (!string.IsNullOrEmpty(FlightId)) { args.Add("--flightId"); args.Add(FlightId!); }
