@@ -52,7 +52,7 @@ Every verb the package emits was run against msstore 0.3.9 and 0.4.5. Two were r
 - Package now ships XML documentation files (`.xml`) alongside the assembly, so consumers get IntelliSense and API docs. (Mirrors [tamp-build/tamp#3](https://github.com/tamp-build/tamp/pull/50).)
 
 
-## [0.2.0] — pending — `MsStore.EnsureInstalled` Windows auto-install (TAM-199)
+## [0.2.0] — `MsStore.EnsureInstalled` Windows auto-install (TAM-199)
 
 ### Added
 
@@ -60,16 +60,16 @@ Every verb the package emits was run against msstore 0.3.9 and 0.4.5. Two were r
   idempotent Windows installer for the msstore-cli binary. Downloads +
   extracts the GitHub release zip when the binary isn't already present
   at the requested version. Returns the resolved `AbsolutePath` to
-  `msstore.exe` for piping into `Tool.Create(...)` and onward to
+  `msstore.exe` for piping into `new Tool(...)` and onward to
   `MsStore.Publish` / `MsStore.Reconfigure`.
 
   ```csharp
   // Wire it into the build script's tool-resolution step.
-  readonly Tool MsStoreCli = Tool.Create(MsStore.EnsureInstalled());
+  readonly Tool MsStoreCli = new Tool(MsStore.EnsureInstalled());
 
   Target Publish => _ => _
       .Executes(() => MsStore.Publish(MsStoreCli, s => s
-          .SetInputFile(MsixOut)
+          .SetPackageFile(MsixOut)
           .SetAppId(ProductId)));
   ```
 
@@ -203,8 +203,8 @@ test runs.
 ### Notes
 
 - **msstore-cli is officially "(preview)"** at the time of this writing.
-  Adopters should pin a specific CLI version in CI (`winget install --version`
-  / `brew install msstore-cli@x.y.z`) rather than tracking latest. The wrapper
+  Adopters should pin a specific CLI version in CI (download a tagged
+  release archive; the Homebrew tap has no versioned formulae) rather than tracking latest. The wrapper
   is built against and tested against the v0.3.9 verb surface (January 2026).
 
 - Fourth non-.NET satellite, following `Tamp.Cargo`, `Tamp.Tauri.V2`,

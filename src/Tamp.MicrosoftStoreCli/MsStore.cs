@@ -12,7 +12,7 @@ namespace Tamp.MicrosoftStoreCli;
 /// [FromPath("msstore")] readonly Tool MsStoreCli = null!;
 /// </code>
 /// msstore-cli is distributed via winget / brew / .tar.gz extract. Pin the version in CI
-/// (<c>winget install --version</c> / <c>brew install msstore-cli@x.y.z</c>) — the CLI is
+/// by downloading a tagged release archive (the Homebrew tap has no versioned formulae) — the CLI is
 /// officially "(preview)" and surface can shift between minor versions.
 /// </para>
 /// <para>
@@ -30,7 +30,7 @@ public static class MsStore
     /// Ensure <c>msstore-cli</c> is installed at <paramref name="installDir"/>,
     /// downloading + extracting the GitHub release zip if it isn't already
     /// at <paramref name="version"/>. Returns the <see cref="AbsolutePath"/>
-    /// to <c>msstore.exe</c> — pipe that into <c>Tool.Create</c> to
+    /// to <c>msstore.exe</c> — pipe that into <c>new Tool(...)</c> to
     /// wire it as the tool argument of <c>Publish</c>, <c>Reconfigure</c>,
     /// etc.
     /// </summary>

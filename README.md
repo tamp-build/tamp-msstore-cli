@@ -4,7 +4,7 @@
 
 | Package | Status |
 |---|---|
-| `Tamp.MicrosoftStoreCli` | 0.1.0 (initial) |
+| `Tamp.MicrosoftStoreCli` | 0.4.0 |
 
 ## Why this exists
 
@@ -25,14 +25,14 @@ Together with `Tamp.Cargo` + `Tamp.Tauri.V2` + `Tamp.Msix`, the entire "Rust app
 dotnet add package Tamp.MicrosoftStoreCli
 ```
 
-Multi-targets net8 / net9 / net10. Requires `Tamp.Core` ≥ **1.5.1**. (1.5.1 originally granted `InternalsVisibleTo` for `Secret.Reveal()`; as of Tamp.Core **1.6.0** the IVT grant was made redundant by making `Reveal()` public + TAMP004-gated. Existing 1.5.1 dependency continues working unchanged.)
+Multi-targets net10.0 / net11.0. Built against `Tamp.Core` **1.21.2** (pinned in `Directory.Packages.props`).
 
 ## Tool installation
 
 ### Windows — auto-install via `MsStore.EnsureInstalled` (0.2.0+, recommended)
 
 ```csharp
-readonly Tool MsStoreCli = Tool.Create(MsStore.EnsureInstalled());
+readonly Tool MsStoreCli = new Tool(MsStore.EnsureInstalled());
 //  ↑ downloads msstore-cli 0.3.9 to %LOCALAPPDATA%\Programs\msstore-cli on first call.
 //    Idempotent — second invocation with same version is a no-op (marker file mechanic).
 //    Override: MsStore.EnsureInstalled(version: "0.4.0", installDir: someAbsolutePath)
@@ -42,7 +42,7 @@ This replaces the manual PowerShell snippet adopters used in 0.1.0 (still shown 
 
 ### Other distribution channels
 
-- **Windows (manual)** — `msstore-cli` is *not* on winget (confirmed against `microsoft/msstore-cli` v0.3.9 — the upstream publishes only release archives, no winget manifest). For non-Tamp use the snippet is:
+- **Windows (manual)** — Microsoft's [install page](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/install) gives `winget install "Microsoft Store Developer CLI"`. To pin an exact version instead, download the tagged release archive; for non-Tamp use the snippet is:
   ```powershell
   $dest = "$env:LOCALAPPDATA\Programs\msstore-cli"
   Invoke-WebRequest "https://github.com/microsoft/msstore-cli/releases/download/v0.3.9/MSStoreCLI-win-x64.zip" -OutFile "$env:TEMP\msstore.zip"
@@ -53,7 +53,7 @@ This replaces the manual PowerShell snippet adopters used in 0.1.0 (still shown 
 - **macOS:** `brew install microsoft/msstore-cli/msstore-cli` or `.tar.gz` from [releases](https://github.com/microsoft/msstore-cli/releases). Then `[FromPath("msstore")] readonly Tool MsStoreCli`. Tamp does not auto-install on macOS — brew already owns this use case (per the build-chain-vs-build-tool creed).
 - **Linux:** `brew install microsoft/msstore-cli/msstore-cli` or `.tar.gz`. Same Tamp-side handling as macOS — resolve via `[FromPath]` after brew-installing.
 
-> **Pin the version.** msstore-cli is officially labeled "(preview)" and the verb surface can shift between minor versions. Pin the GitHub release tag (`v0.3.9` shown above) on Windows; use `brew install msstore-cli@<x.y.z>` on macOS / Linux. CI runners should download a fixed release tag rather than `latest`. Tamp.MicrosoftStoreCli 0.1.0 is built against the msstore-cli `0.3.9` (January 2026) verb shape.
+> **Pin the version.** msstore-cli is officially labeled "(preview)" and the verb surface can shift between minor versions. Pin the GitHub release tag (`v0.3.9` shown above) on Windows; on macOS / Linux the Homebrew tap has no versioned formulae, so download a tagged `.tar.gz` release to pin an exact version. CI runners should download a fixed release tag rather than `latest`. Tamp.MicrosoftStoreCli 0.4.0 defaults to msstore-cli `0.3.9` (see `MsStoreInstaller.DefaultVersion`) and its verbs were also run against 0.4.5 (see the changelog).
 
 ## Quick start — full DasBook-style ship pipeline
 
@@ -211,7 +211,7 @@ The `.Before(...)` constraint above gates the order at the build-graph level rat
 
 `Reconfigure` accepts `Secret`-typed `ClientSecret` and `CertificatePassword`. Internally these are revealed at command-line emission time and the values are listed in the `CommandPlan.Secrets` collection so Tamp's process trace masks them in printed output. Same shape as `Tamp.AzureCli.V2`'s access-token handling.
 
-`Tamp.MicrosoftStoreCli` was added to `Tamp.Core`'s `InternalsVisibleTo` list in 1.5.1 — but as of Tamp.Core **1.6.0** the IVT gate was retired in favor of the [TAMP004 analyzer](https://github.com/tamp-build/tamp/wiki/Tamp-Analyzers#tamp004). The wrapper's `*Settings` classes naturally fall under TAMP004's approved-context heuristic, so no special access grant is required for newer Tamp.Core versions. The 1.5.1 minimum dependency stays for back-compat.
+`Tamp.MicrosoftStoreCli` was added to `Tamp.Core`'s `InternalsVisibleTo` list in 1.5.1 — but as of Tamp.Core **1.6.0** the IVT gate was retired in favor of the [TAMP004 analyzer](https://github.com/tamp-build/tamp/wiki/Tamp-Analyzers#tamp004). The wrapper's `*Settings` classes naturally fall under TAMP004's approved-context heuristic, so no special access grant is required for newer Tamp.Core versions. The package is now built against Tamp.Core 1.21.2 (see `Directory.Packages.props`).
 
 ## Mutually-exclusive option enforcement
 
